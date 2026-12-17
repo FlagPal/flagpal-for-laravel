@@ -84,3 +84,46 @@ it('skips recording the metric if it is not tracked in the funnel', function () 
 
     $job->handle($flagPal);
 });
+
+it('records the metric against the project the funnel was entered in', function () {
+    $hydrator = $this->app->make(ItemHydrator::class);
+    $funnel = $hydrator->hydrate(new Funnel, [
+        'featureSets' => [
+            ['id' => '5678', FeatureSet::FEATURES => ['test' => 'foo']],
+        ],
+        'metrics' => [
+            ['id' => '5678', Metric::NAME => 'conversion'],
+        ],
+    ]);
+    $entry = new EnteredFunnel($funnel, $funnel->featureSets->first(), 'other project');
+    $job = new RecordMetricForEnteredFunnelJob($entry, 'conversion', 1);
+
+    $projectFlagPal = $this->createMock(FlagPal::class);
+    $projectFlagPal->expects($this->once())->method('recordMetric')->willReturn(true);
+
+    $defaultFlagPal = $this->createMock(FlagPal::class);
+    $defaultFlagPal->expects($this->once())->method('asProject')->with('other project')->willReturn($projectFlagPal);
+    $defaultFlagPal->expects($this->never())->method('recordMetric');
+
+    $job->handle($defaultFlagPal);
+});
+
+it('records the metric with the injected instance when the entry has no project', function () {
+    $hydrator = $this->app->make(ItemHydrator::class);
+    $funnel = $hydrator->hydrate(new Funnel, [
+        'featureSets' => [
+            ['id' => '5678', FeatureSet::FEATURES => ['test' => 'foo']],
+        ],
+        'metrics' => [
+            ['id' => '5678', Metric::NAME => 'conversion'],
+        ],
+    ]);
+    $entry = new EnteredFunnel($funnel, $funnel->featureSets->first());
+    $job = new RecordMetricForEnteredFunnelJob($entry, 'conversion', 1);
+
+    $flagPal = $this->createMock(FlagPal::class);
+    $flagPal->expects($this->never())->method('asProject');
+    $flagPal->expects($this->once())->method('recordMetric')->willReturn(true);
+
+    $job->handle($flagPal);
+});

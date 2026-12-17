@@ -32,6 +32,11 @@ class RecordMetricForEnteredFunnelJob implements ShouldQueue
             return;
         }
 
+        // Record against the project the funnel was entered in, not the container's default.
+        if ($this->entry->project !== null) {
+            $flagPal = $flagPal->asProject($this->entry->project);
+        }
+
         $success = $flagPal->recordMetric($metric, $this->entry->set, $this->value, $this->features, $this->dateTime);
 
         if (! $success) {

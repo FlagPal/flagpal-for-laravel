@@ -228,7 +228,7 @@ it('resolves features from all funnels', function () {
         'test' => 'foo',
         'bar' => ['baz'],
     ])->and($flagPal->getEnteredFunnels())->toEqual([
-        '1234' => new EnteredFunnel($funnel, $funnel->featureSets->first()),
+        '1234' => new EnteredFunnel($funnel, $funnel->featureSets->first(), 'My Project'),
     ]);
 });
 

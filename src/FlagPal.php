@@ -112,7 +112,7 @@ class FlagPal
                 return $features;
             }
 
-            $this->entered[$funnel->getId()] = new EnteredFunnel($funnel, $set);
+            $this->entered[$funnel->getId()] = new EnteredFunnel($funnel, $set, $this->project);
 
             return array_merge($features, $set->features);
         }, $currentFeatures);
