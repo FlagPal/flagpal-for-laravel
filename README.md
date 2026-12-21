@@ -167,6 +167,10 @@ Entries are recorded every time a funnel is entered. To enter a visitor only onc
 Customising:
 
 ```php
+use FlagPal\FlagPal\Entries\EnteredFunnelRecorder;
+use FlagPal\FlagPal\Entries\ExperimentEntry;
+use FlagPal\FlagPal\Events\FeaturesResolved;
+
 // Skip entries or change what's sent: extend the listener and register yours instead.
 class RecordMyEntryMetrics extends RecordEntryMetrics
 {
