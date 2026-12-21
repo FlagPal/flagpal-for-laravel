@@ -46,6 +46,16 @@ class EnteredFunnelRecorder
         $this->features["{$project}|{$scope}"] = $features;
     }
 
+    /**
+     * The scope's latest known feature values in the given project.
+     *
+     * @return array<string, mixed>
+     */
+    public function features(string $project, string $scope): array
+    {
+        return $this->features["{$project}|{$scope}"] ?? [];
+    }
+
     public function updated(string $project, string $scope, string $feature, mixed $value): void
     {
         $this->features["{$project}|{$scope}"][$feature] = $value;

@@ -5,11 +5,11 @@ namespace FlagPal\FlagPal\Events;
 use FlagPal\FlagPal\EnteredFunnel;
 
 /**
- * Dispatched on every Pennant resolution, before the features are saved
- * to the scope and handed back to Pennant.
+ * Dispatched on every Pennant resolution, after the resolved features are
+ * saved to the scope and before they are handed back to Pennant.
  *
- * Listeners may change $features (e.g. to store an app feature alongside
- * the resolved ones); whatever remains is what gets saved and returned.
+ * Read-only. To store app features when funnels are entered, activate them
+ * through Pennant as usual, e.g. Feature::for($event->scope)->activate(...).
  */
 class FeaturesResolved
 {
@@ -20,7 +20,7 @@ class FeaturesResolved
     public function __construct(
         public readonly mixed $scope,
         public readonly string $project,
-        public array $features,
+        public readonly array $features,
         public readonly array $entered,
     ) {}
 }

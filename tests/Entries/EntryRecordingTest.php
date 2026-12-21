@@ -209,21 +209,24 @@ it('does not record a funnel the scope did not enter again', function () {
     Queue::assertNothingPushed();
 });
 
-it('lets the app store its own features when funnels are entered', function () {
+it('lets the app activate its own features through Pennant when funnels are entered', function () {
     bootEntryRecording(['A' => [entryFunnel('f1', [['id' => 's1', 'features' => ['variant' => 'x']]])]]);
     Event::listen(function (FeaturesResolved $event) {
         if ($event->entered) {
-            $event->features['running'] = implode(',', array_map(fn ($entry) => $entry->set->getId(), $event->entered));
+            Feature::store('a')->for($event->scope)->activate('running', $event->entered['f1']->set->getId());
         }
     });
-    $scope = new EntryTestScope;
+    $scope = new EntryTestScope(stored: ['running' => 'old']);
+
+    // all() caches every value the driver returns, so a stale return would win over the activation.
+    Feature::store('a')->for($scope)->all();
 
     expect(Feature::store('a')->for($scope)->value('running'))->toBe('s1')
         ->and($scope->stored['running'])->toBe('s1');
 
     app()->terminate();
 
-    Queue::assertPushed(RecordMetricForEnteredFunnelJob::class, fn ($job) => $job->features === ['variant' => 'x', 'running' => 's1']);
+    Queue::assertPushed(RecordMetricForEnteredFunnelJob::class, fn ($job) => $job->features == ['variant' => 'x', 'running' => 's1']);
 });
 
 class SkipCountryEntries extends RecordEntryMetrics

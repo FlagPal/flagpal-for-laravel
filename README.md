@@ -181,7 +181,7 @@ class RecordMyEntryMetrics extends RecordEntryMetrics
 // Store your own features whenever funnels are entered (saved with the resolved features).
 Event::listen(function (FeaturesResolved $event) {
     if ($event->entered) {
-        $event->features['my_feature'] = '...';
+        Feature::for($event->scope)->activate('my_feature', '...');
     }
 });
 

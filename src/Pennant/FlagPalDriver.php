@@ -92,16 +92,20 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
         $features = $this->flagPal->resolveFeatures($features);
         $project = $this->flagPal->getProject();
 
-        $event = new FeaturesResolved($scope, $project, $features, $this->flagPal->getLastEnteredFunnels());
-        Event::dispatch($event);
-        // Listeners may change features; whatever remains is saved and returned.
-        $features = $event->features;
-
         if ($scope instanceof StoresFlagPalFeatures) {
             $scope->saveFlagPalFeatures($features);
         }
 
-        $this->recorder()->resolved($project, Feature::serializeScope($scope), $event->entered, $features);
+        $entered = $this->flagPal->getLastEnteredFunnels();
+        $scopeKey = Feature::serializeScope($scope);
+        $this->recorder()->resolved($project, $scopeKey, $entered, $features);
+
+        Event::dispatch(new FeaturesResolved($scope, $project, $features, $entered));
+
+        // Listeners may activate features through Pennant, which lands in set() and the
+        // recorder. Return the scope's state after them, or Pennant would cache the
+        // pre-listener values over the ones they just set.
+        $features = array_intersect_key($this->recorder()->features($project, $scopeKey), array_flip($defined));
 
         return $features;
     }
