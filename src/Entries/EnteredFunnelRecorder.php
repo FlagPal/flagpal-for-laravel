@@ -10,11 +10,11 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 
 /**
- * Collects the funnels entered during a unit of work (HTTP request, queued
- * job, console command) together with each scope's latest feature values,
- * and dispatches ExperimentsEntered for them once the work is done.
+ * Holds the funnels entered during a unit of work (request, job, command)
+ * with each scope's latest features, and dispatches ExperimentsEntered
+ * when flushed.
  *
- * Bound scoped, so it starts empty for every request and every queued job.
+ * Bound scoped, so it starts empty for every request and queued job.
  */
 class EnteredFunnelRecorder
 {
@@ -64,9 +64,6 @@ class EnteredFunnelRecorder
         return array_values($this->entries);
     }
 
-    /**
-     * Forget everything collected so far without recording it.
-     */
     public function discard(): void
     {
         $this->entries = [];
@@ -74,10 +71,9 @@ class EnteredFunnelRecorder
     }
 
     /**
-     * Dispatch ExperimentsEntered for every Experiment funnel entered so far,
-     * with each scope's feature values as they are now, then start over.
-     * Called by the SDK at the end of every request, queued job and console
-     * command; call it yourself if your runtime has other boundaries.
+     * Dispatch ExperimentsEntered for the Experiments entered so far, with
+     * each scope's current features, then clear. The SDK calls this at the
+     * end of every request, job and command; call it at your own boundaries too.
      */
     public function flush(): void
     {

@@ -5,12 +5,11 @@ namespace FlagPal\FlagPal\Events;
 use FlagPal\FlagPal\EnteredFunnel;
 
 /**
- * Dispatched by the Pennant driver every time FlagPal resolves features for
- * a scope, before they are saved to the scope and handed back to Pennant.
+ * Dispatched on every Pennant resolution, before the features are saved
+ * to the scope and handed back to Pennant.
  *
- * Listeners may change $features (e.g. to store an app-specific feature
- * alongside the resolved ones). Whatever they leave in $features is what
- * gets saved to the scope and returned to Pennant for this request.
+ * Listeners may change $features (e.g. to store an app feature alongside
+ * the resolved ones); whatever remains is what gets saved and returned.
  */
 class FeaturesResolved
 {

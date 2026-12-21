@@ -122,10 +122,9 @@ class FlagPalServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Record entered Experiment funnels once the unit of work is done: after
-     * the HTTP response is sent or the console command finishes (terminating),
-     * and after every queued job. Sync jobs run inside their parent's unit of
-     * work, so they're left for the parent to flush. Flushing only dispatches
+     * Flush at the end of each unit of work: on termination (HTTP/console)
+     * and after every queued job. Sync jobs run inside their parent's unit,
+     * so the parent flushes them. Flushing only dispatches
      * ExperimentsEntered; nothing is recorded unless the app listens to it.
      */
     protected function registerEntryRecording(): void

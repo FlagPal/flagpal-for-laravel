@@ -160,7 +160,7 @@ FLAGPAL_ENTRY_METRIC=experiment:started   # the exposure metric your experiments
 
 At the end of every request, queued job and console command where a scope entered an Experiment, FlagPal dispatches `ExperimentsEntered`. `RecordEntryMetrics` records `entry_metric` for each entry:
 - against the project the entry was made in;
-- with the scope's feature values as they were at the end, limited to the project's defined features, so the exposure metric can be segmented.
+- with the scope's feature values at the end, limited to the project's defined features, so the exposure metric can be segmented.
 
 Entries are recorded every time a funnel is entered. To enter a visitor only once, add a targeting rule that the experiment's flag is empty (see FlagPal's best practices).
 

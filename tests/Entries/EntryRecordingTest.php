@@ -345,7 +345,6 @@ it('lists the collected entries before they are flushed', function () {
 
 it('records nothing when no entry metric is configured', function () {
     bootEntryRecording(['A' => [entryFunnel('f1', [['id' => 's1', 'features' => ['variant' => 'x']]])]]);
-    // No entry metric configured: the listener must record nothing.
     config()->set('flagpal.entry_metric', null);
 
     Feature::store('a')->for(new EntryTestScope)->value('variant');

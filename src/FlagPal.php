@@ -137,9 +137,8 @@ class FlagPal
     }
 
     /**
-     * The funnels entered by the most recent resolveFeatures() call only,
-     * as opposed to getEnteredFunnels(), which accumulates across every
-     * resolution this instance made during the request.
+     * Funnels entered by the most recent resolveFeatures() only, unlike
+     * getEnteredFunnels(), which accumulates across the request.
      *
      * @return array<EnteredFunnel>
      */
