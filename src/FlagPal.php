@@ -35,6 +35,9 @@ class FlagPal
     /** @var array<EnteredFunnel> */
     private array $entered = [];
 
+    /** @var array<EnteredFunnel> */
+    private array $lastEntered = [];
+
     private int $cacheTtlSeconds;
 
     private ?Collection $funnels = null;
@@ -105,6 +108,8 @@ class FlagPal
 
         $currentFeatures = $this->filterInvalidFeatures($currentFeatures);
 
+        $this->lastEntered = [];
+
         $features = $funnels->reduce(function (array $features, Funnel $funnel) {
             $set = ($this->resolver)($funnel, $features);
 
@@ -112,7 +117,9 @@ class FlagPal
                 return $features;
             }
 
-            $this->entered[$funnel->getId()] = new EnteredFunnel($funnel, $set, $this->project);
+            $entry = new EnteredFunnel($funnel, $set, $this->project);
+            $this->entered[$funnel->getId()] = $entry;
+            $this->lastEntered[$funnel->getId()] = $entry;
 
             return array_merge($features, $set->features);
         }, $currentFeatures);
@@ -127,6 +134,17 @@ class FlagPal
     public function getEnteredFunnels(): array
     {
         return $this->entered;
+    }
+
+    /**
+     * Funnels entered by the most recent resolveFeatures() only, unlike
+     * getEnteredFunnels(), which accumulates across the request.
+     *
+     * @return array<EnteredFunnel>
+     */
+    public function getLastEnteredFunnels(): array
+    {
+        return $this->lastEntered;
     }
 
     public function recordMetric(Metric $metric, FeatureSet $set, int $value, array $features = [], ?DateTimeInterface $dateTime = null): bool
@@ -295,6 +313,7 @@ class FlagPal
         $instance->funnels = null;
         $instance->definedFeatures = null;
         $instance->entered = [];
+        $instance->lastEntered = [];
 
         return $instance;
     }

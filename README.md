@@ -145,16 +145,52 @@ Every visitor lands in Control or Variant according to the traffic split you con
 
 ### 5. Track who saw each variant
 
-FlagPal needs to know how many people saw each variant to calculate a winner, not just how many converted. Register the entry-tracking middleware once, and it handles this automatically, after the response is already sent (no added latency):
+FlagPal needs to know how many people saw each variant to calculate a winner, not just how many converted. Register the listener in a service provider to record your exposure metric for every entered Experiment:
 
 ```php
-// bootstrap/app.php
-->withMiddleware(function (Middleware $middleware) {
-    $middleware->append(\FlagPal\FlagPal\Http\Middleware\RecordEnteredExperiments::class);
-})
+use FlagPal\FlagPal\Events\ExperimentsEntered;
+use FlagPal\FlagPal\Listeners\RecordEntryMetrics;
+
+Event::listen(ExperimentsEntered::class, RecordEntryMetrics::class);
 ```
 
-That's the entire setup for exposure tracking - no code at each flag check.
+```env
+FLAGPAL_ENTRY_METRIC=experiment:started   # the exposure metric your experiments define
+```
+
+At the end of every request, queued job and console command where a scope entered an Experiment, FlagPal dispatches `ExperimentsEntered`. `RecordEntryMetrics` records `entry_metric` for each entry:
+- against the project the entry was made in;
+- with the scope's feature values at the end, limited to the project's defined features, so the exposure metric can be segmented.
+
+Entries are recorded every time a funnel is entered. To enter a visitor only once, add a targeting rule that the experiment's flag is empty (see FlagPal's best practices).
+
+Customising:
+
+```php
+use FlagPal\FlagPal\Entries\EnteredFunnelRecorder;
+use FlagPal\FlagPal\Entries\ExperimentEntry;
+use FlagPal\FlagPal\Events\FeaturesResolved;
+
+// Skip entries or change what's sent: extend the listener and register yours instead.
+class RecordMyEntryMetrics extends RecordEntryMetrics
+{
+    protected function shouldRecord(ExperimentEntry $entry): bool { /* ... */ }
+    protected function features(ExperimentEntry $entry): array { /* ... */ }
+}
+
+// Store your own features whenever funnels are entered (saved with the resolved features).
+Event::listen(function (FeaturesResolved $event) {
+    if ($event->entered) {
+        Feature::for($event->scope)->activate('my_feature', '...');
+    }
+});
+
+// Drop everything collected in this request, or flush at your own boundary (e.g. long-running workers).
+app(EnteredFunnelRecorder::class)->discard();
+app(EnteredFunnelRecorder::class)->flush();
+```
+
+`RecordEnteredExperiments` is deprecated. Remove it from your middleware once you register the listener; it does nothing while anything listens to `ExperimentsEntered`.
 
 ### 6. Record the conversion
 

@@ -104,14 +104,14 @@ return [
     | Entry metric
     |--------------------------------------------------------------------------
     |
-    | The name of the metric recorded, once per request, for every
-    | Experiment funnel a scope was resolved into. Used by the
-    | `FlagPal\FlagPal\Http\Middleware\RecordEnteredExperiments`
-    | middleware, which apps opt into registering themselves.
+    | The name of the metric recorded for every Experiment funnel a scope
+    | is resolved into, by the `FlagPal\FlagPal\Listeners\RecordEntryMetrics`
+    | listener. Register it to record entries:
     |
-    | Set this to null to disable entry metric recording, even if the
-    | middleware is registered.
+    |   Event::listen(ExperimentsEntered::class, RecordEntryMetrics::class);
+    |
+    | Set this to null to disable entry metric recording.
     |
     */
-    'entry_metric' => 'experiment:entered',
+    'entry_metric' => env('FLAGPAL_ENTRY_METRIC', 'experiment:entered'),
 ];

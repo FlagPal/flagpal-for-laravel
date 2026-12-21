@@ -11,7 +11,7 @@ use Swis\JsonApi\Client\Item;
 use Swis\JsonApi\Client\Relations\HasManyRelation;
 
 /**
- * @property FunnelKind $kind
+ * @property FunnelKind|string $kind the API value ('experiment', 'experience'); not cast to the enum when read
  * @property bool $active
  * @property int $percent
  * @property int $weight

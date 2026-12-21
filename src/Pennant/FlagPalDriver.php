@@ -4,8 +4,11 @@ namespace FlagPal\FlagPal\Pennant;
 
 use Exception;
 use FlagPal\FlagPal\Contracts\Pennant\StoresFlagPalFeatures;
+use FlagPal\FlagPal\Entries\EnteredFunnelRecorder;
+use FlagPal\FlagPal\Events\FeaturesResolved;
 use FlagPal\FlagPal\FlagPal;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event;
 use Laravel\Pennant\Contracts\DefinesFeaturesExternally;
 use Laravel\Pennant\Contracts\Driver;
 use Laravel\Pennant\Feature;
@@ -87,12 +90,33 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
         $features = array_intersect_key($features, array_flip($defined));
 
         $features = $this->flagPal->resolveFeatures($features);
+        $project = $this->flagPal->getProject();
 
         if ($scope instanceof StoresFlagPalFeatures) {
             $scope->saveFlagPalFeatures($features);
         }
 
+        $entered = $this->flagPal->getLastEnteredFunnels();
+        $scopeKey = Feature::serializeScope($scope);
+        $this->recorder()->resolved($project, $scopeKey, $entered, $features);
+
+        Event::dispatch(new FeaturesResolved($scope, $project, $features, $entered));
+
+        // Listeners may activate features through Pennant, which lands in set() and the
+        // recorder. Return the scope's state after them, or Pennant would cache the
+        // pre-listener values over the ones they just set.
+        $features = array_intersect_key($this->recorder()->features($project, $scopeKey), array_flip($defined));
+
         return $features;
+    }
+
+    /**
+     * Resolved on every call rather than held: the driver outlives a single
+     * request or queued job, the scoped recorder does not.
+     */
+    private function recorder(): EnteredFunnelRecorder
+    {
+        return app(EnteredFunnelRecorder::class);
     }
 
     public function set(string $feature, mixed $scope, mixed $value): void
@@ -101,6 +125,8 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
             $currentFeatures = $scope->getFlagPalFeatures()->features;
             $scope->saveFlagPalFeatures(array_merge($currentFeatures, [$feature => $value]));
         }
+
+        $this->recorder()->updated($this->flagPal->getProject(), Feature::serializeScope($scope), $feature, $value);
     }
 
     public function setForAllScopes(string $feature, mixed $value): void
@@ -115,6 +141,8 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
             unset($features[$feature]);
             $scope->saveFlagPalFeatures($features);
         }
+
+        $this->recorder()->deleted($this->flagPal->getProject(), Feature::serializeScope($scope), $feature);
     }
 
     public function purge(?array $features): void
