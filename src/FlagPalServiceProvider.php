@@ -3,6 +3,7 @@
 namespace FlagPal\FlagPal;
 
 use FlagPal\FlagPal\Contracts\Resources\Resource;
+use FlagPal\FlagPal\Entries\EnteredFunnelRecorder;
 use FlagPal\FlagPal\Pennant\FlagPalDriver;
 use FlagPal\FlagPal\Resources\Actor;
 use FlagPal\FlagPal\Resources\Feature;
@@ -11,6 +12,8 @@ use FlagPal\FlagPal\Resources\Funnel;
 use FlagPal\FlagPal\Resources\Metric;
 use FlagPal\FlagPal\Resources\MetricTimeSeries;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Swis\JsonApi\Client\Client;
@@ -50,6 +53,7 @@ class FlagPalServiceProvider extends PackageServiceProvider
 
         $this->app->scoped(FlagPalProjectRegistry::class);
         $this->app->scoped(FlagPal::class);
+        $this->app->scoped(EnteredFunnelRecorder::class);
     }
 
     protected function registerSharedTypeMapper()
@@ -114,5 +118,32 @@ class FlagPalServiceProvider extends PackageServiceProvider
 
         $this->registerPennantStore();
         $this->registerPennantDriver();
+        $this->registerEntryRecording();
+    }
+
+    /**
+     * Record entered Experiment funnels once the unit of work is done: after
+     * the HTTP response is sent or the console command finishes (terminating),
+     * and after every queued job. Sync jobs run inside their parent's unit of
+     * work, so they're left for the parent to flush. Flushing only dispatches
+     * ExperimentsEntered; nothing is recorded unless the app listens to it.
+     */
+    protected function registerEntryRecording(): void
+    {
+        $flush = fn () => $this->app->make(EnteredFunnelRecorder::class)->flush();
+
+        $this->app->terminating($flush);
+
+        $this->app['events']->listen(JobProcessed::class, function (JobProcessed $event) use ($flush) {
+            if ($event->connectionName !== 'sync') {
+                $flush();
+            }
+        });
+
+        $this->app['events']->listen(JobFailed::class, function (JobFailed $event) use ($flush) {
+            if ($event->connectionName !== 'sync') {
+                $flush();
+            }
+        });
     }
 }

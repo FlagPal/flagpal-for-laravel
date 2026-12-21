@@ -4,8 +4,11 @@ namespace FlagPal\FlagPal\Pennant;
 
 use Exception;
 use FlagPal\FlagPal\Contracts\Pennant\StoresFlagPalFeatures;
+use FlagPal\FlagPal\Entries\EnteredFunnelRecorder;
+use FlagPal\FlagPal\Events\FeaturesResolved;
 use FlagPal\FlagPal\FlagPal;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event;
 use Laravel\Pennant\Contracts\DefinesFeaturesExternally;
 use Laravel\Pennant\Contracts\Driver;
 use Laravel\Pennant\Feature;
@@ -87,12 +90,28 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
         $features = array_intersect_key($features, array_flip($defined));
 
         $features = $this->flagPal->resolveFeatures($features);
+        $project = $this->flagPal->getProject();
+
+        $event = new FeaturesResolved($scope, $project, $features, $this->flagPal->getLastEnteredFunnels());
+        Event::dispatch($event);
+        $features = $event->features;
 
         if ($scope instanceof StoresFlagPalFeatures) {
             $scope->saveFlagPalFeatures($features);
         }
 
+        $this->recorder()->resolved($project, Feature::serializeScope($scope), $event->entered, $features);
+
         return $features;
+    }
+
+    /**
+     * Resolved on every call rather than held: the driver outlives a single
+     * request or queued job, the scoped recorder does not.
+     */
+    private function recorder(): EnteredFunnelRecorder
+    {
+        return app(EnteredFunnelRecorder::class);
     }
 
     public function set(string $feature, mixed $scope, mixed $value): void
@@ -101,6 +120,8 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
             $currentFeatures = $scope->getFlagPalFeatures()->features;
             $scope->saveFlagPalFeatures(array_merge($currentFeatures, [$feature => $value]));
         }
+
+        $this->recorder()->updated($this->flagPal->getProject(), Feature::serializeScope($scope), $feature, $value);
     }
 
     public function setForAllScopes(string $feature, mixed $value): void
@@ -115,6 +136,8 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
             unset($features[$feature]);
             $scope->saveFlagPalFeatures($features);
         }
+
+        $this->recorder()->deleted($this->flagPal->getProject(), Feature::serializeScope($scope), $feature);
     }
 
     public function purge(?array $features): void
