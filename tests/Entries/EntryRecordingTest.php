@@ -16,6 +16,7 @@ use FlagPal\FlagPal\Resources\Funnel;
 use FlagPal\FlagPal\Resources\Metric;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -310,6 +311,47 @@ it('records after every queued job, but leaves sync jobs to their parent', funct
     event(new JobProcessed('redis', test()->createStub(Job::class)));
 
     Queue::assertPushed(RecordMetricForEnteredFunnelJob::class, 1);
+});
+
+it('records after a failed queued job, but leaves failed sync jobs to their parent', function () {
+    bootEntryRecording(['A' => [entryFunnel('f1', [['id' => 's1', 'features' => ['variant' => 'x']]])]]);
+
+    Feature::store('a')->for(new EntryTestScope)->value('variant');
+    event(new JobFailed('sync', test()->createStub(Job::class), new Exception('sync job failed')));
+
+    Queue::assertNothingPushed();
+
+    event(new JobFailed('redis', test()->createStub(Job::class), new Exception('redis job failed')));
+
+    Queue::assertPushed(RecordMetricForEnteredFunnelJob::class, 1);
+});
+
+it('lists the collected entries before they are flushed', function () {
+    bootEntryRecording(['A' => [entryFunnel('f1', [['id' => 's1', 'features' => ['variant' => 'x']]])]]);
+
+    $scope = new EntryTestScope;
+    Feature::store('a')->for($scope)->value('variant');
+
+    $pending = app(EnteredFunnelRecorder::class)->pending();
+
+    expect($pending)->toHaveCount(1)
+        ->and($pending[0]['project'])->toBe('A')
+        ->and($pending[0]['scope'])->toBe('guest')
+        ->and($pending[0]['entry']->funnel->getId())->toBe('f1')
+        ->and($pending[0]['entry']->set->getId())->toBe('s1');
+
+    Queue::assertNothingPushed();
+});
+
+it('records nothing when no entry metric is configured', function () {
+    bootEntryRecording(['A' => [entryFunnel('f1', [['id' => 's1', 'features' => ['variant' => 'x']]])]]);
+    // No entry metric configured: the listener must record nothing.
+    config()->set('flagpal.entry_metric', null);
+
+    Feature::store('a')->for(new EntryTestScope)->value('variant');
+    app()->terminate();
+
+    Queue::assertNothingPushed();
 });
 
 it('leaves the deprecated middleware idle while the app listens to ExperimentsEntered', function () {
