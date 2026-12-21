@@ -94,6 +94,7 @@ class FlagPalDriver implements DefinesFeaturesExternally, Driver
 
         $event = new FeaturesResolved($scope, $project, $features, $this->flagPal->getLastEnteredFunnels());
         Event::dispatch($event);
+        // Listeners may change features; whatever remains is saved and returned.
         $features = $event->features;
 
         if ($scope instanceof StoresFlagPalFeatures) {
